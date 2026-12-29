@@ -16,7 +16,11 @@ void app_splash(void);
 int app_sysex(const uint8_t *p, uint32_t n);
 
 enum { OBJ_SETTINGS, OBJ_PANEL, OBJ_BLE, OBJ_NOBJ };
+#if PLAT_SMK37
+#define APP_STORE_MAP {0xEB000u, 0xDC000u, 0xDE000u}
+#else
 #define APP_STORE_MAP {0xFC000u, 0xDC000u, 0xDE000u}
+#endif
 
 void app_init(void);
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12);

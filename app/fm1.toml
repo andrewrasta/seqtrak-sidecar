@@ -1,6 +1,6 @@
 # Sidecar: build settings (base/tools/build.py)
 name = "SIDECAR"
-id_prefix = "FM-1_74"
+id_prefix = "FM-1_7"           # 1-digit prefix so SMK-37 Elite_7001700 fits within 20 bytes
 usb_manufacturer = "SEQTRAK Sidecar"
 usb_product = "Sidecar FM-1"
 usb_audio_in = false           # MIDI only: a simple device for the SEQTRAK
@@ -12,6 +12,10 @@ ble = true                     # without the cable (app/link.c)
 ble_stack = "own"              # fm1-base's own stack: SysEx both ways, and no JieLi library
 ble_central = true             # the SEQTRAK is the peripheral
 ble_pairing = true
+author = "VNAelectro"
+repo = "https://github.com/VNAelectro/seqtrak-sidecar"
+install = "https://andrewrasta.github.io/smk37/?fw=seqtrak-sidecar"
+screenshot = "docs/images/home-mix.png"
 tagline = "The FM-1 as a SEQTRAK controller"
 licence = "MPL-2.0"
 description = "Sidecar turns the M-VAVE FM-1 into a controller for the Yamaha SEQTRAK."

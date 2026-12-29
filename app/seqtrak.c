@@ -37,7 +37,12 @@ static void midi_out(uint32_t st, uint32_t d1, uint32_t d2)
         fk_midi(st, d1, d2);
 #endif
     uint32_t cin = st >= 0xF8u ? 0xFu : st >> 4;
-    plat_midi_send(cin | st << 8 | (d1 & 0x7Fu) << 16 | (d2 & 0x7Fu) << 24, link_to());
+    uint32_t dst = link_to();
+#if PLAT_SMK37
+    if (dst == TO_USB)
+        dst |= TO_TRS;
+#endif
+    plat_midi_send(cin | st << 8 | (d1 & 0x7Fu) << 16 | (d2 & 0x7Fu) << 24, dst);
 }
 
 static int sysex_out(const uint8_t *f, uint32_t n)     /* F0 .. F7; 0: sent */

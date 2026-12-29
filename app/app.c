@@ -655,6 +655,86 @@ static void input(void)
 {
     uint32_t now = plat_ms(), btn = plat_buttons(), keys, k;
     int32_t e;
+#if PLAT_SMK37
+    static const uint8_t WK[16] = PLAT_WHITE_KEYS;
+    static uint16_t ext_prev;
+    static uint8_t ext_note[10], ext_ch[10];
+    static int pb_was, mod_was = -1, ped_was = -1;
+    uint64_t k37 = plat_keys37();
+    uint32_t pads = plat_pads();
+    keys = (uint32_t)((k37 >> 5) & ((1ull << NKEYS) - 1u));
+    for (k = 0; k < 16u; k++)
+        if (pads >> k & 1u)
+            keys |= 1u << WK[k];
+    for (k = 0; k < NKEYS; k++) {
+        uint32_t bit = 1u << k;
+        if ((keys & bit) && !(ui.keys & bit)) {
+            uint32_t v = set.vel_fix;
+            if (set.vel_touch) {
+                int pv = 0;
+                for (uint32_t p = 0; p < 16u; p++)
+                    if (WK[p] == k && (pads >> p & 1u)) { pv = plat_pad_vel((int)p); break; }
+                if (!pv) pv = plat_key_vel((int)k + 5);
+                if (pv > 0) v = (uint32_t)pv;
+            }
+            key_down(k, v);
+        } else if (!(keys & bit) && (ui.keys & bit)) {
+            key_up(k);
+        }
+    }
+    ui.keys = keys;
+    /* Outer 10 SMK-37 keys: 0..4 = C3..E3, 32..36 = G#5..C6 */
+    {
+        uint16_t ext_now = (uint16_t)((k37 & 0x1Fu) | (((k37 >> 32) & 0x1Fu) << 5));
+        uint16_t ext_ch_mask = (uint16_t)(ext_now ^ ext_prev);
+        ext_prev = ext_now;
+        for (uint32_t s = 0; s < 10u; s++) {
+            if (!(ext_ch_mask >> s & 1u))
+                continue;
+            uint32_t kidx = s < 5u ? s : 27u + s;
+            if (ext_now >> s & 1u) {
+                int32_t note = clamp((int32_t)(KEY_NOTE - 5 + (int32_t)kidx) + 12 * set.kbd_oct, 0, 127);
+                uint32_t v = set.vel_fix;
+                if (set.vel_touch) {
+                    int kv = plat_key_vel((int)kidx);
+                    if (kv > 0) v = (uint32_t)kv;
+                }
+                if (!v) v = 1u;
+                ui.used = 1;
+                ui.last_vel = (uint8_t)v;
+                ext_note[s] = (uint8_t)note;
+                ext_ch[s] = (uint8_t)ui.trk;
+                if (ui.page == B_GLO)
+                    redraw();
+                midi_out(0x90u | ui.trk, (uint32_t)note, v);
+                act_note(ui.trk, (uint32_t)note, v);
+            } else {
+                midi_out(0x80u | ext_ch[s], ext_note[s], 0);
+                act_note(ext_ch[s], ext_note[s], 0);
+            }
+        }
+    }
+    /* Pitch Bend, Mod Wheel & Sustain Pedal */
+    {
+        int pb = plat_wheel(PLAT_WHEEL_PITCH);
+        int mod = plat_wheel(PLAT_WHEEL_MOD);
+        int ped = plat_pedal();
+        if (pb != pb_was) {
+            uint32_t pv = (uint32_t)(pb + 8192);
+            if (pv > 16383u) pv = 16383u;
+            midi_out(0xE0u | ui.trk, pv & 0x7Fu, (pv >> 7) & 0x7Fu);
+            pb_was = pb;
+        }
+        if (mod != mod_was) {
+            midi_out(0xB0u | ui.trk, 1u, (uint32_t)(mod & 0x7Fu));
+            mod_was = mod;
+        }
+        if (ped != ped_was) {
+            midi_out(0xB0u | ui.trk, 64u, ped ? 127u : 0u);
+            ped_was = ped;
+        }
+    }
+#else
     touch_poll();
     keys = touch_keys();
     for (k = 0; k < NKEYS; k++) {
@@ -666,6 +746,7 @@ static void input(void)
     }
     ui.keys = keys;
     keys_run(now);
+#endif
     for (k = 0; k < NB; k++)
         if ((btn >> k & 1u) && !(ui.btn >> k & 1u))
             button_down(k);
@@ -750,6 +831,19 @@ static void lights(void)
     }
     plat_lights(b, k, ~b & ((1u << NB) - 1u), dim, set.glow);
     plat_lights_mid(0, mid);
+#if PLAT_SMK37
+    for (i = 0; i < 16u; i++) {
+        uint32_t m = 1u << WK[i];
+        uint32_t rgb = 0u;
+        if (k & m)
+            rgb = ui.page == B_REC ? 0xFF3030u : 0xF06838u;
+        else if (mid & m)
+            rgb = 0x38D8FFu;
+        else if (dim & m)
+            rgb = 0x1A222Eu;
+        plat_pad_rgb((int)i, rgb);
+    }
+#endif
 }
 
 static void title_cat(char *d, const char *s)          /* a page's title; #: the DX operator or the layer being edited */
